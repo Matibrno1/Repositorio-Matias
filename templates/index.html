@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sommelier IA</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --wine:    #6b1a2a;
+      --wine-dark: #3e0f19;
+      --gold:    #c9a84c;
+      --cream:   #f5ecd7;
+      --gray:    #888;
+      --radius:  12px;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--wine-dark);
+      color: var(--cream);
+      font-family: 'Georgia', serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+
+    header h1 {
+      font-size: 2.4rem;
+      color: var(--gold);
+      letter-spacing: 2px;
+    }
+
+    header p {
+      color: #c2a88f;
+      margin-top: 0.4rem;
+      font-size: 1rem;
+    }
+
+    /* ── Upload zone ── */
+    #drop-zone {
+      width: 100%;
+      max-width: 520px;
+      border: 2px dashed var(--gold);
+      border-radius: var(--radius);
+      padding: 2.5rem 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      position: relative;
+    }
+
+    #drop-zone.drag-over {
+      background: rgba(201,168,76,0.1);
+      border-color: #e8c96a;
+    }
+
+    #drop-zone .icon { font-size: 3rem; margin-bottom: 0.8rem; }
+
+    #drop-zone p { color: #c2a88f; font-size: 0.95rem; line-height: 1.6; }
+
+    #drop-zone strong { color: var(--gold); }
+
+    #file-input { display: none; }
+
+    /* ── Preview ── */
+    #preview-wrap {
+      display: none;
+      width: 100%;
+      max-width: 520px;
+      margin-top: 1.2rem;
+      border-radius: var(--radius);
+      overflow: hidden;
+      position: relative;
+    }
+
+    #preview-img {
+      width: 100%;
+      max-height: 380px;
+      object-fit: contain;
+      background: #1a0a0f;
+      display: block;
+    }
+
+    #change-btn {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.6rem;
+      background: rgba(0,0,0,0.65);
+      color: var(--gold);
+      border: 1px solid var(--gold);
+      border-radius: 6px;
+      padding: 0.3rem 0.7rem;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    /* ── Analyze button ── */
+    #analyze-btn {
+      display: none;
+      margin-top: 1.4rem;
+      padding: 0.85rem 2.5rem;
+      background: var(--gold);
+      color: var(--wine-dark);
+      border: none;
+      border-radius: var(--radius);
+      font-size: 1.05rem;
+      font-family: 'Georgia', serif;
+      font-weight: bold;
+      cursor: pointer;
+      letter-spacing: 1px;
+      transition: opacity 0.2s;
+    }
+
+    #analyze-btn:hover { opacity: 0.88; }
+    #analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Loader ── */
+    #loader {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 1.8rem;
+    }
+
+    .spinner {
+      width: 46px; height: 46px;
+      border: 4px solid rgba(201,168,76,0.25);
+      border-top-color: var(--gold);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loader p { color: #c2a88f; font-size: 0.95rem; }
+
+    /* ── Results ── */
+    #results {
+      display: none;
+      width: 100%;
+      max-width: 520px;
+      margin-top: 2rem;
+    }
+
+    #results h2 {
+      color: var(--gold);
+      font-size: 1.5rem;
+      margin-bottom: 1.2rem;
+      text-align: center;
+      border-bottom: 1px solid rgba(201,168,76,0.3);
+      padding-bottom: 0.7rem;
+    }
+
+    .result-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(201,168,76,0.2);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.3rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .result-card .label {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--gold);
+      margin-bottom: 0.35rem;
+    }
+
+    .result-card .value {
+      font-size: 1rem;
+      color: var(--cream);
+      line-height: 1.5;
+    }
+
+    .price-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.7rem;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-family: sans-serif;
+    }
+
+    .badge-high   { background: #1d4d2a; color: #6ee89e; }
+    .badge-medium { background: #4d3a1d; color: #e8c46e; }
+    .badge-low    { background: #4d1d1d; color: #e87a6e; }
+
+    .maridaje-list { list-style: none; }
+    .maridaje-list li::before { content: "🍽 "; }
+    .maridaje-list li { margin-bottom: 0.3rem; }
+
+    /* ── Error ── */
+    #error-box {
+      display: none;
+      margin-top: 1.4rem;
+      padding: 1rem 1.3rem;
+      background: rgba(180,30,30,0.2);
+      border: 1px solid #b43535;
+      border-radius: var(--radius);
+      color: #f0a0a0;
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🍷 Sommelier IA</h1>
+    <p>Subí una foto de tu vino y descubrí todo sobre él</p>
+  </header>
+
+  <div id="drop-zone" role="button" tabindex="0" aria-label="Área de carga de imagen">
+    <div class="icon">📸</div>
+    <p><strong>Arrastrá una foto</strong> aquí<br>o hacé clic para elegir una imagen</p>
+    <p style="margin-top:0.6rem;font-size:0.82rem;color:var(--gray)">JPG · PNG · WebP · hasta 10 MB</p>
+    <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" />
+  </div>
+
+  <div id="preview-wrap">
+    <img id="preview-img" alt="Vista previa del vino" />
+    <button id="change-btn">Cambiar foto</button>
+  </div>
+
+  <button id="analyze-btn">Analizar vino</button>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <p>Consultando al sommelier…</p>
+  </div>
+
+  <div id="error-box"></div>
+
+  <div id="results">
+    <h2 id="wine-title"></h2>
+    <div id="results-body"></div>
+  </div>
+
+  <script>
+    const dropZone    = document.getElementById('drop-zone');
+    const fileInput   = document.getElementById('file-input');
+    const previewWrap = document.getElementById('preview-wrap');
+    const previewImg  = document.getElementById('preview-img');
+    const changeBtn   = document.getElementById('change-btn');
+    const analyzeBtn  = document.getElementById('analyze-btn');
+    const loader      = document.getElementById('loader');
+    const errorBox    = document.getElementById('error-box');
+    const results     = document.getElementById('results');
+    const wineTitle   = document.getElementById('wine-title');
+    const resultsBody = document.getElementById('results-body');
+
+    let selectedFile = null;
+
+    function showPreview(file) {
+      selectedFile = file;
+      const url = URL.createObjectURL(file);
+      previewImg.src = url;
+      previewWrap.style.display = 'block';
+      analyzeBtn.style.display  = 'inline-block';
+      results.style.display     = 'none';
+      errorBox.style.display    = 'none';
+    }
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') fileInput.click(); });
+    changeBtn.addEventListener('click', () => fileInput.click());
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) showPreview(fileInput.files[0]);
+    });
+
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) showPreview(file);
+    });
+
+    analyzeBtn.addEventListener('click', async () => {
+      if (!selectedFile) return;
+
+      analyzeBtn.disabled    = true;
+      loader.style.display   = 'flex';
+      results.style.display  = 'none';
+      errorBox.style.display = 'none';
+
+      const form = new FormData();
+      form.append('file', selectedFile);
+
+      try {
+        const res  = await fetch('/analyze', { method: 'POST', body: form });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showError(data.detail || 'Error desconocido.');
+          return;
+        }
+
+        renderResults(data);
+      } catch (err) {
+        showError('No se pudo conectar con el servidor.');
+      } finally {
+        loader.style.display = 'none';
+        analyzeBtn.disabled  = false;
+      }
+    });
+
+    function showError(msg) {
+      errorBox.textContent    = msg;
+      errorBox.style.display  = 'block';
+    }
+
+    function card(label, value) {
+      return `<div class="result-card"><div class="label">${label}</div><div class="value">${value}</div></div>`;
+    }
+
+    function renderResults(d) {
+      wineTitle.textContent = d.nombre || 'Vino identificado';
+
+      const confianzaClass = {
+        'Alta':  'badge-high',
+        'Media': 'badge-medium',
+        'Baja':  'badge-low',
+      }[d.confianza] || 'badge-medium';
+
+      const maridaje = Array.isArray(d.maridaje)
+        ? `<ul class="maridaje-list">${d.maridaje.map(m => `<li>${m}</li>`).join('')}</ul>`
+        : d.maridaje;
+
+      resultsBody.innerHTML = `
+        ${card('Bodega', d.bodega)}
+        <div class="price-grid">
+          ${card('Precio USD', d.precio_usd)}
+          ${card('Precio ARS', d.precio_ars)}
+        </div>
+        ${card('Cepa', d.cepa)}
+        ${card('Cosecha', d.cosecha)}
+        ${card('Región', d.region)}
+        ${card('Perfil de sabor', d.perfil)}
+        ${card('Maridaje', maridaje)}
+        ${d.puntuacion !== 'No disponible' ? card('Puntuación estimada', d.puntuacion) : ''}
+        ${card('Confianza de identificación', `<span class="badge ${confianzaClass}">${d.confianza}</span>`)}
+        ${d.notas ? card('Notas', d.notas) : ''}
+      `;
+
+      results.style.display = 'block';
+      results.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  </script>
+
+</body>
+</html>
